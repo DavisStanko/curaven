@@ -1,3 +1,6 @@
+// cuRaven: a live chat application.
+// Copyright (C) 2026 Davis Stanko (https://davisstanko.com)
+// License: GPL-3.0-only (see LICENSE.md).
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
