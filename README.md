@@ -12,7 +12,7 @@ Sign in with Google or email to post messages. No account is needed to read the 
 
 ## How it works
 
-Messages send and appear through WebSockets. This makes new messages appear instantly for all users. Chat history saves in Supabase. 
+Messages send and appear through WebSockets. This makes new messages appear instantly for all users. Chat history is saved in Supabase. 
 
 ## License
 
