@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/popover'
 import { LogOut, Pencil, Check, X, User } from 'lucide-react'
 import { toast } from 'sonner'
+import { containsProfanity } from '@/lib/profanity'
 import { stringToColor } from '@/lib/utils'
 
 export function UserMenu() {
@@ -64,6 +65,11 @@ export function UserMenu() {
 
     if (trimmed === username) {
       setIsEditing(false)
+      return
+    }
+
+    if (containsProfanity(trimmed)) {
+      toast.error('That username is not allowed')
       return
     }
 
