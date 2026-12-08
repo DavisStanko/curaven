@@ -10,9 +10,7 @@ import { stringToColor } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Send } from "lucide-react";
-import { Loader2 } from "lucide-react";
-import { Lock } from "lucide-react";
+import { Send, Loader2, Lock, Pencil } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -32,7 +30,7 @@ export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const { user } = useAuth();
+  const { user, username, profileLoading, openNameSetup } = useAuth();
   const supabase = createClient();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -98,17 +96,17 @@ export function ChatInterface() {
     e.preventDefault();
     if (!newMessage.trim() || !user) return;
 
-    setIsSending(true);
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", user.id)
-      .single();
+    if (!username) {
+      openNameSetup();
+      toast.error("Set a display name before sending messages");
+      return;
+    }
 
+    setIsSending(true);
     const { error } = await supabase.from("messages").insert({
       content: newMessage,
       user_id: user.id,
-      author_name: profile?.username || "Unknown",
+      author_name: username,
     });
 
     if (error) {
@@ -149,7 +147,26 @@ export function ChatInterface() {
       </ScrollArea>
 
       <div className="w-full border-t border-white/10 bg-black/20 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        {user ? (
+        {!user ? (
+          <div className="flex select-none items-center gap-2 text-sm text-zinc-400">
+            <Lock className="h-3 w-3" />
+            <span>Sign in to join the conversation</span>
+          </div>
+        ) : profileLoading ? (
+          <div className="flex h-9 items-center gap-2 text-sm text-zinc-400">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>Loading profile...</span>
+          </div>
+        ) : !username ? (
+          <button
+            type="button"
+            onClick={openNameSetup}
+            className="flex h-9 w-full cursor-pointer select-none items-center gap-2 text-left text-sm text-amber-300/90 transition-colors hover:text-amber-200"
+          >
+            <Pencil className="h-3.5 w-3.5 shrink-0" />
+            <span>Pick a display name to start chatting — click here to set one</span>
+          </button>
+        ) : (
           <form
             onSubmit={handleSendMessage}
             className="flex items-center gap-2"
@@ -175,11 +192,6 @@ export function ChatInterface() {
               )}
             </Button>
           </form>
-        ) : (
-          <div className="flex select-none items-center gap-2 text-sm text-zinc-400">
-            <Lock className="h-3 w-3" />
-            <span>Sign in to join the conversation</span>
-          </div>
         )}
       </div>
     </div>
