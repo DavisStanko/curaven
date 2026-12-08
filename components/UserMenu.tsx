@@ -108,6 +108,10 @@ export function UserMenu() {
       console.error('Error updating display name:', saveError)
       if (saveError.code === '23505') {
         toast.error('That display name is already taken')
+      } else if (saveError.code === '23503') {
+        toast.error('Your session is no longer valid. Please sign in again.')
+        setUserMenuOpen(false)
+        await supabase.auth.signOut({ scope: 'local' })
       } else if (saveError.code === '23514') {
         toast.error('Display name does not meet requirements')
       } else if (saveError.code === '42501') {
