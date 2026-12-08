@@ -3,7 +3,7 @@
 // License: GPL-3.0-only (see LICENSE.md).
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '@/components/AuthProvider'
 import { createClient } from '@/utils/supabase/client'
 import { Button } from '@/components/ui/button'
@@ -18,34 +18,32 @@ import { toast } from 'sonner'
 import { stringToColor } from '@/lib/utils'
 
 export function UserMenu() {
-  const { user, signOut } = useAuth()
+  const {
+    user,
+    username,
+    setUsername,
+    userMenuOpen,
+    setUserMenuOpen,
+    signOut,
+  } = useAuth()
   const supabase = createClient()
-  const [username, setUsername] = useState<string>('')
   const [isEditing, setIsEditing] = useState(false)
   const [editValue, setEditValue] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
-  // Fetch the current username from the profiles table
-  useEffect(() => {
-    if (!user) return
-
-    const fetchProfile = async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('username')
-        .eq('id', user.id)
-        .single()
-
-      if (!error && data) {
-        setUsername(data.username || '')
-      }
+  const handleOpenChange = (open: boolean) => {
+    setUserMenuOpen(open)
+    if (open && !username) {
+      setEditValue('')
+      setIsEditing(true)
+    } else if (!open) {
+      setIsEditing(false)
+      setEditValue('')
     }
-
-    fetchProfile()
-  }, [user, supabase])
+  }
 
   const handleStartEditing = () => {
-    setEditValue(username)
+    setEditValue(username || '')
     setIsEditing(true)
   }
 
@@ -71,8 +69,14 @@ export function UserMenu() {
 
     const { error } = await supabase
       .from('profiles')
-      .update({ username: trimmed, updated_at: new Date().toISOString() })
-      .eq('id', user!.id)
+      .upsert(
+        {
+          id: user!.id,
+          username: trimmed,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' },
+      )
 
     if (error) {
       if (error.code === '23505') {
@@ -81,16 +85,21 @@ export function UserMenu() {
         toast.error('Failed to update display name')
       }
     } else {
+      const previousName = username
       setUsername(trimmed)
-      toast.success('Display name updated!')
+      toast.success(previousName ? 'Display name updated!' : 'Display name set!')
       setIsEditing(false)
 
-      await supabase.from('messages').insert({
-        content: `${username} is now known as ${trimmed}`,
-        user_id: user!.id,
-        author_name: 'System',
-        is_system_message: true,
-      })
+      if (previousName) {
+        await supabase.from('messages').insert({
+          content: `${previousName} is now known as ${trimmed}`,
+          user_id: user!.id,
+          author_name: 'System',
+          is_system_message: true,
+        })
+      } else {
+        setUserMenuOpen(false)
+      }
     }
 
     setIsSaving(false)
@@ -107,17 +116,29 @@ export function UserMenu() {
 
   if (!user) return null
 
-  const displayName = username || 'Anonymous'
+  const hasUsername = Boolean(username)
+  const displayName = username || 'Set Name'
 
   return (
-    <Popover>
+    <Popover open={userMenuOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors hover:bg-white/10"
-          style={{ color: stringToColor(displayName) }}
+          style={hasUsername ? { color: stringToColor(displayName) } : undefined}
         >
           <User className="h-3.5 w-3.5 text-white/60" />
-          <span className="max-w-[100px] truncate">{displayName}</span>
+          <span
+            className={
+              hasUsername
+                ? 'max-w-[100px] truncate'
+                : 'max-w-[100px] truncate text-amber-300'
+            }
+          >
+            {displayName}
+          </span>
+          {!hasUsername && (
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -139,7 +160,7 @@ export function UserMenu() {
                 disabled={isSaving}
                 autoFocus
                 className="h-7 flex-1 border-white/15 bg-white/5 text-sm text-white placeholder:text-zinc-500 focus-visible:ring-0 focus-visible:ring-offset-0"
-                placeholder="Enter new name…"
+                placeholder={hasUsername ? 'Enter new name…' : 'Choose a name…'}
                 maxLength={24}
               />
               <Button
@@ -165,9 +186,13 @@ export function UserMenu() {
             <div className="mt-1 flex items-center justify-between">
               <span
                 className="text-sm font-semibold"
-                style={{ color: stringToColor(displayName) }}
+                style={
+                  hasUsername
+                    ? { color: stringToColor(displayName) }
+                    : { color: '#fcd34d' }
+                }
               >
-                {displayName}
+                {hasUsername ? displayName : 'Not set yet'}
               </span>
               <Button
                 size="icon"

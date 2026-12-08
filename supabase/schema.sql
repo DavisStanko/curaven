@@ -2,7 +2,6 @@
 create table profiles (
   id uuid references auth.users not null primary key,
   username text unique,
-  avatar_url text,
   updated_at timestamp with time zone,
 
   constraint username_length check (char_length(username) >= 3)
@@ -43,11 +42,12 @@ create policy "Authenticated users can insert messages." on messages
 create or replace function public.handle_new_user()
 returns trigger as $$
 begin
-  insert into public.profiles (id, username, avatar_url)
-  values (new.id, new.raw_user_meta_data->>'username', new.raw_user_meta_data->>'avatar_url');
+  insert into public.profiles (id, username)
+  values (new.id, null)
+  on conflict (id) do nothing;
   return new;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security definer set search_path = public;
 
 -- Trigger the function every time a user is created
 create trigger on_auth_user_created
