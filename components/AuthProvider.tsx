@@ -4,7 +4,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { User, Session } from '@supabase/supabase-js'
+import { User, Session, isAuthApiError } from '@supabase/supabase-js'
 import { createClient } from '@/utils/supabase/client'
 
 export type BlockedUser = {
@@ -59,18 +59,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient()
 
   useEffect(() => {
+    let mounted = true
+
     const checkUser = async () => {
       try {
         const { data: { session }, error } = await supabase.auth.getSession()
         if (error) {
           console.error('Error fetching session:', error)
         }
-        setSession(session)
-        setUser(session?.user ?? null)
+
+        if (!session) {
+          if (mounted) {
+            setSession(null)
+            setUser(null)
+          }
+          return
+        }
+
+        // Verify the cached JWT against Supabase Auth so deleted/revoked users
+        // do not remain signed in with a stale local session.
+        const { data: { user: verifiedUser }, error: userError } = await supabase.auth.getUser()
+        const isInvalidSession =
+          (!userError && !verifiedUser) ||
+          (isAuthApiError(userError) &&
+            (userError.status === 401 ||
+              userError.status === 403 ||
+              userError.status === 404))
+
+        if (isInvalidSession) {
+          await supabase.auth.signOut({ scope: 'local' })
+          if (mounted) {
+            setSession(null)
+            setUser(null)
+          }
+          return
+        }
+
+        if (mounted) {
+          setSession(session)
+          setUser(verifiedUser ?? session.user)
+        }
       } catch (error) {
         console.error('Unexpected error checking session:', error)
       } finally {
-        setLoading(false)
+        if (mounted) {
+          setLoading(false)
+        }
       }
     }
 
@@ -78,13 +112,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setSession(session)
-        setUser(session?.user ?? null)
-        setLoading(false)
+        if (mounted) {
+          setSession(session)
+          setUser(session?.user ?? null)
+          setLoading(false)
+        }
       }
     )
 
     return () => {
+      mounted = false
       subscription.unsubscribe()
     }
   }, [supabase])
