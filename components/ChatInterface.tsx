@@ -148,28 +148,28 @@ export function ChatInterface() {
 
       <div className="w-full border-t border-white/10 bg-black/20 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         {!user ? (
-          <div className="flex select-none items-center gap-2 text-sm text-zinc-400">
-            <Lock className="h-3 w-3" />
+          <div className="flex h-9 select-none items-center gap-2 text-sm text-zinc-400">
+            <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>Sign in to join the conversation</span>
           </div>
         ) : profileLoading ? (
-          <div className="flex h-9 items-center gap-2 text-sm text-zinc-400">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <div className="flex h-9 select-none items-center gap-2 text-sm text-zinc-400">
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
             <span>Loading profile...</span>
           </div>
         ) : !username ? (
           <button
             type="button"
             onClick={openNameSetup}
-            className="flex h-9 w-full cursor-pointer select-none items-center gap-2 text-left text-sm text-amber-300/90 transition-colors hover:text-amber-200"
+            className="flex h-9 w-full cursor-pointer select-none items-center gap-2 text-left text-sm text-zinc-400 transition-colors hover:text-zinc-200"
           >
             <Pencil className="h-3.5 w-3.5 shrink-0" />
-            <span>Pick a display name to start chatting — click here to set one</span>
+            <span>Set a display name to start chatting</span>
           </button>
         ) : (
           <form
             onSubmit={handleSendMessage}
-            className="flex items-center gap-2"
+            className="flex h-9 items-center gap-2"
           >
             <Input
               value={newMessage}

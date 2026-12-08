@@ -131,13 +131,13 @@ export function UserMenu() {
             className={
               hasUsername
                 ? 'max-w-[100px] truncate'
-                : 'max-w-[100px] truncate text-amber-300'
+                : 'max-w-[100px] truncate text-white/80'
             }
           >
             {displayName}
           </span>
           {!hasUsername && (
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/60" />
           )}
         </button>
       </PopoverTrigger>
@@ -185,11 +185,13 @@ export function UserMenu() {
           ) : (
             <div className="mt-1 flex items-center justify-between">
               <span
-                className="text-sm font-semibold"
-                style={
+                className={
                   hasUsername
-                    ? { color: stringToColor(displayName) }
-                    : { color: '#fcd34d' }
+                    ? 'text-sm font-semibold'
+                    : 'text-sm font-semibold text-white/50'
+                }
+                style={
+                  hasUsername ? { color: stringToColor(displayName) } : undefined
                 }
               >
                 {hasUsername ? displayName : 'Not set yet'}
