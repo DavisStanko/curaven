@@ -1,6 +1,6 @@
 # cuRaven
 
-A live chat for Carleton University. Anyone can watch the conversation but only students with a valid Carleton email can post.
+A public live chat. Anyone can watch the conversation, and anyone with an account can post.
 
 <p align="center">
   <img src="demo.png" alt="cuRaven screenshot" />
@@ -8,7 +8,7 @@ A live chat for Carleton University. Anyone can watch the conversation but only 
 
 ## How to use
 
-Sign in with your Carleton email to post messages. No account is needed to read the chat.
+Sign in with Google or email to post messages. No account is needed to read the chat.
 
 ## How it works
 

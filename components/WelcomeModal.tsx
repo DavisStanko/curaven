@@ -54,27 +54,28 @@ export function WelcomeModal() {
 
         <div className="space-y-5 px-1">
           <p className="text-center text-[15px] leading-relaxed text-white/70">
-            A live feed of Carleton&apos;s collective consciousness.
+            A public live chat in real time.
             <br />
-            Anyone can watch the chaos, but only Ravens have the floor.
+            Anyone can watch, and anyone with an account can post.
           </p>
 
           <div className="flex items-center justify-center gap-6 text-sm font-medium">
             <span className="flex items-center gap-1.5 text-white/50">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400/80" />
-              Viewable by all.
+              Open to watch.
             </span>
             <span className="flex items-center gap-1.5 text-white/90">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-400/80" />
-              Voiced only by us.
+              Sign in to post.
             </span>
           </div>
 
           <div className="rounded-lg border border-white/5 bg-white/5 px-4 py-3 text-center">
             <p className="text-[13px] leading-relaxed text-white/50">
-              Sign in with your{' '}
-              <span className="font-semibold text-white/80">@cmail.carleton.ca</span>{' '}
-              to enter the chat.
+              Sign in with{' '}
+              <span className="font-semibold text-white/80">Google</span> or{' '}
+              <span className="font-semibold text-white/80">email</span>{' '}
+              to join the chat.
             </p>
           </div>
 
