@@ -91,12 +91,22 @@ export function UserMenu() {
       setIsEditing(false)
 
       if (previousName) {
-        await supabase.from('messages').insert({
-          content: `${previousName} is now known as ${trimmed}`,
-          user_id: user!.id,
-          author_name: 'System',
-          is_system_message: true,
-        })
+        const { data: existingMessage, error: messageCheckError } = await supabase
+          .from('messages')
+          .select('id')
+          .eq('user_id', user!.id)
+          .not('is_system_message', 'is', true)
+          .limit(1)
+          .maybeSingle()
+
+        if (!messageCheckError && existingMessage) {
+          await supabase.from('messages').insert({
+            content: `${previousName} is now known as ${trimmed}`,
+            user_id: user!.id,
+            author_name: 'System',
+            is_system_message: true,
+          })
+        }
       } else {
         setUserMenuOpen(false)
       }
