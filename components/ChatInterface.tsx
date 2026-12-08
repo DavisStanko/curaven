@@ -6,6 +6,7 @@
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
+import { censorProfanity } from "@/lib/profanity";
 import { stringToColor } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -115,9 +116,11 @@ export function ChatInterface() {
       return;
     }
 
+    const filteredContent = censorProfanity(newMessage);
+
     setIsSending(true);
     const { error } = await supabase.from("messages").insert({
-      content: newMessage,
+      content: filteredContent,
       user_id: user.id,
       author_name: username,
     });
