@@ -22,6 +22,8 @@ export function UserMenu() {
     user,
     username,
     setUsername,
+    blockedUsers,
+    unblockUser,
     userMenuOpen,
     setUserMenuOpen,
     signOut,
@@ -111,6 +113,15 @@ export function UserMenu() {
       handleSave()
     } else if (e.key === 'Escape') {
       handleCancel()
+    }
+  }
+
+  const handleUnblock = async (blockedId: string, blockedName: string) => {
+    const ok = await unblockUser(blockedId)
+    if (ok) {
+      toast.success(`Unblocked ${blockedName}`)
+    } else {
+      toast.error('Failed to unblock user')
     }
   }
 
@@ -211,6 +222,45 @@ export function UserMenu() {
           <p className="truncate text-xs text-white/40">
             {user.email}
           </p>
+        </div>
+
+        {/* Blocked users */}
+        <div className="border-b border-white/10 px-4 py-3">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">
+            Blocked users
+          </p>
+
+          {blockedUsers.length === 0 ? (
+            <p className="mt-1.5 text-xs text-white/40">No blocked users</p>
+          ) : (
+            <ul className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
+              {blockedUsers.map((blocked) => {
+                const label = blocked.username || 'Unknown'
+                return (
+                  <li
+                    key={blocked.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span
+                      className="truncate text-xs font-medium"
+                      style={{ color: stringToColor(label) }}
+                    >
+                      {label}
+                    </span>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => handleUnblock(blocked.id, label)}
+                      className="h-6 shrink-0 px-2 text-xs text-white/60 hover:bg-white/10 hover:text-white"
+                    >
+                      Unblock
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
 
         {/* Sign out */}

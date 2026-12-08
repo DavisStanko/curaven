@@ -38,6 +38,28 @@ create policy "Messages are viewable by everyone." on messages
 create policy "Authenticated users can insert messages." on messages
   for insert with check (auth.uid() = user_id);
 
+-- Create a table for user blocks
+create table user_blocks (
+  blocker_id uuid references profiles(id) on delete cascade not null,
+  blocked_id uuid references profiles(id) on delete cascade not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+
+  primary key (blocker_id, blocked_id),
+  constraint cannot_block_self check (blocker_id <> blocked_id)
+);
+
+-- Set up Row Level Security (RLS) for user_blocks
+alter table user_blocks enable row level security;
+
+create policy "Users can view their own blocks." on user_blocks
+  for select using (auth.uid() = blocker_id);
+
+create policy "Users can insert their own blocks." on user_blocks
+  for insert with check (auth.uid() = blocker_id);
+
+create policy "Users can delete their own blocks." on user_blocks
+  for delete using (auth.uid() = blocker_id);
+
 -- Function to handle new user signup
 create or replace function public.handle_new_user()
 returns trigger as $$

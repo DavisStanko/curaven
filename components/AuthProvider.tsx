@@ -3,9 +3,14 @@
 // License: GPL-3.0-only (see LICENSE.md).
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { User, Session } from '@supabase/supabase-js'
 import { createClient } from '@/utils/supabase/client'
+
+export type BlockedUser = {
+  id: string
+  username: string | null
+}
 
 type AuthContextType = {
   user: User | null
@@ -14,6 +19,10 @@ type AuthContextType = {
   username: string | null
   profileLoading: boolean
   setUsername: (username: string | null) => void
+  blockedUsers: BlockedUser[]
+  blockedUserIds: Set<string>
+  blockUser: (blockedId: string, blockedUsername?: string | null) => Promise<boolean>
+  unblockUser: (blockedId: string) => Promise<boolean>
   userMenuOpen: boolean
   setUserMenuOpen: (open: boolean) => void
   openNameSetup: () => void
@@ -27,6 +36,10 @@ const AuthContext = createContext<AuthContextType>({
   username: null,
   profileLoading: false,
   setUsername: () => {},
+  blockedUsers: [],
+  blockedUserIds: new Set<string>(),
+  blockUser: async () => false,
+  unblockUser: async () => false,
   userMenuOpen: false,
   setUserMenuOpen: () => {},
   openNameSetup: () => {},
@@ -41,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [username, setUsername] = useState<string | null>(null)
   const [profileLoading, setProfileLoading] = useState(false)
+  const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([])
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const supabase = createClient()
 
@@ -79,12 +93,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) {
       setUsername(null)
       setProfileLoading(false)
+      setBlockedUsers([])
       setUserMenuOpen(false)
       return
     }
 
     let cancelled = false
     setProfileLoading(true)
+    setBlockedUsers([])
 
     const fetchProfile = async () => {
       const { data, error } = await supabase
@@ -104,12 +120,119 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileLoading(false)
     }
 
+    const fetchBlockedUsers = async () => {
+      const { data: blockRows, error: blocksError } = await supabase
+        .from('user_blocks')
+        .select('blocked_id, created_at')
+        .eq('blocker_id', user.id)
+        .order('created_at', { ascending: false })
+
+      if (cancelled) return
+
+      if (blocksError) {
+        console.error('Error fetching blocked users:', blocksError)
+        setBlockedUsers([])
+        return
+      }
+
+      const blockedIds = (blockRows ?? []).map((row) => row.blocked_id)
+      if (blockedIds.length === 0) {
+        setBlockedUsers([])
+        return
+      }
+
+      const { data: profileRows, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, username')
+        .in('id', blockedIds)
+
+      if (cancelled) return
+
+      if (profilesError) {
+        console.error('Error fetching blocked user profiles:', profilesError)
+      }
+
+      const usernameById = new Map(
+        (profileRows ?? []).map((profile) => [profile.id, profile.username ?? null]),
+      )
+
+      setBlockedUsers(
+        blockedIds.map((id) => ({
+          id,
+          username: usernameById.get(id) ?? null,
+        })),
+      )
+    }
+
     fetchProfile()
+    fetchBlockedUsers()
 
     return () => {
       cancelled = true
     }
   }, [user, supabase])
+
+  const blockedUserIds = useMemo(
+    () => new Set(blockedUsers.map((entry) => entry.id)),
+    [blockedUsers],
+  )
+
+  const blockUser = useCallback(
+    async (blockedId: string, blockedUsername?: string | null) => {
+      if (!user || blockedId === user.id) return false
+
+      setBlockedUsers((prev) => {
+        if (prev.some((entry) => entry.id === blockedId)) return prev
+        return [{ id: blockedId, username: blockedUsername ?? null }, ...prev]
+      })
+
+      const { error } = await supabase
+        .from('user_blocks')
+        .insert({ blocker_id: user.id, blocked_id: blockedId })
+
+      if (error && error.code !== '23505') {
+        console.error('Error blocking user:', error)
+        setBlockedUsers((prev) => prev.filter((entry) => entry.id !== blockedId))
+        return false
+      }
+
+      return true
+    },
+    [user, supabase],
+  )
+
+  const unblockUser = useCallback(
+    async (blockedId: string) => {
+      if (!user) return false
+
+      const removedIndex = blockedUsers.findIndex((entry) => entry.id === blockedId)
+      const removedEntry = removedIndex >= 0 ? blockedUsers[removedIndex] : undefined
+
+      setBlockedUsers((prev) => prev.filter((entry) => entry.id !== blockedId))
+
+      const { error } = await supabase
+        .from('user_blocks')
+        .delete()
+        .eq('blocker_id', user.id)
+        .eq('blocked_id', blockedId)
+
+      if (error) {
+        console.error('Error unblocking user:', error)
+        if (removedEntry) {
+          setBlockedUsers((prev) => {
+            if (prev.some((entry) => entry.id === blockedId)) return prev
+            const next = [...prev]
+            next.splice(Math.min(removedIndex, next.length), 0, removedEntry)
+            return next
+          })
+        }
+        return false
+      }
+
+      return true
+    },
+    [user, supabase, blockedUsers],
+  )
 
   const openNameSetup = useCallback(() => {
     setUserMenuOpen(true)
@@ -129,6 +252,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         username,
         profileLoading,
         setUsername,
+        blockedUsers,
+        blockedUserIds,
+        blockUser,
+        unblockUser,
         userMenuOpen,
         setUserMenuOpen,
         openNameSetup,

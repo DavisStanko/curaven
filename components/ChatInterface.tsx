@@ -10,7 +10,12 @@ import { stringToColor } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Send, Loader2, Lock, Pencil } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Send, Loader2, Lock, Pencil, Ban } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -30,7 +35,15 @@ export function ChatInterface() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const { user, username, profileLoading, openNameSetup } = useAuth();
+  const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
+  const {
+    user,
+    username,
+    profileLoading,
+    openNameSetup,
+    blockedUserIds,
+    blockUser,
+  } = useAuth();
   const supabase = createClient();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -117,32 +130,119 @@ export function ChatInterface() {
     setIsSending(false);
   };
 
+  const handleBlockUser = async (
+    targetUserId: string,
+    targetUsername: string | null,
+    displayName: string,
+  ) => {
+    setOpenPopoverId(null);
+    const ok = await blockUser(targetUserId, targetUsername);
+    if (ok) {
+      toast.success(`Blocked ${displayName}`);
+    } else {
+      toast.error("Failed to block user");
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden">
       <ScrollArea ref={scrollRef} className="min-h-0 flex-1 w-full">
-      <div className="flex flex-col px-2 py-2 font-mono tracking-tight gap-1">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`rounded-sm px-2 py-0.5 text-base leading-relaxed font-mono hover:bg-white/5 break-words ${
-                msg.is_system_message ? "text-white/40 italic" : ""
-              }`}
-            >
-              {!msg.is_system_message && (
-                <span
-                  className="font-bold mr-2"
-                  style={{
-                    color: stringToColor(msg.author_name || msg.profiles?.username || "Unknown"),
-                  }}
+        <div className="flex flex-col px-2 py-2 font-mono tracking-tight gap-1">
+          {messages.map((msg) => {
+            const isBlocked = Boolean(
+              user &&
+                msg.user_id &&
+                msg.user_id !== user.id &&
+                blockedUserIds.has(msg.user_id),
+            );
+
+            if (isBlocked) {
+              return (
+                <div
+                  key={msg.id}
+                  className="truncate rounded-sm px-2 py-0.5 font-mono text-sm leading-relaxed italic text-white/40 select-none"
                 >
-                  {msg.author_name || msg.profiles?.username || "Unknown"}:
+                  Message from a blocked user
+                </div>
+              );
+            }
+
+            const displayName =
+              msg.author_name || msg.profiles?.username || "Unknown";
+            const profileUsername =
+              msg.profiles?.username || msg.author_name || null;
+            const canBlockAuthor = Boolean(
+              user &&
+                !msg.is_system_message &&
+                msg.user_id &&
+                msg.user_id !== user.id,
+            );
+
+            return (
+              <div
+                key={msg.id}
+                className={`rounded-sm px-2 py-0.5 text-base leading-relaxed font-mono hover:bg-white/5 break-words ${
+                  msg.is_system_message ? "text-white/40 italic" : ""
+                }`}
+              >
+                {!msg.is_system_message &&
+                  (canBlockAuthor ? (
+                    <Popover
+                      open={openPopoverId === msg.id}
+                      onOpenChange={(open) =>
+                        setOpenPopoverId(open ? msg.id : null)
+                      }
+                    >
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className="mr-2 cursor-pointer font-bold hover:underline focus:outline-none"
+                          style={{ color: stringToColor(displayName) }}
+                        >
+                          {displayName}:
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        sideOffset={4}
+                        className="w-44 border-white/10 bg-zinc-900/95 p-1.5 backdrop-blur-xl"
+                      >
+                        <p
+                          className="truncate px-2 py-1 text-xs font-semibold"
+                          style={{ color: stringToColor(displayName) }}
+                        >
+                          {displayName}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleBlockUser(
+                              msg.user_id,
+                              profileUsername,
+                              displayName,
+                            )
+                          }
+                          className="mt-0.5 flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-400/10"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          Block
+                        </button>
+                      </PopoverContent>
+                    </Popover>
+                  ) : (
+                    <span
+                      className="font-bold mr-2"
+                      style={{ color: stringToColor(displayName) }}
+                    >
+                      {displayName}:
+                    </span>
+                  ))}
+                <span className={msg.is_system_message ? "" : "text-white/90"}>
+                  {msg.content}
                 </span>
-              )}
-              <span className={msg.is_system_message ? "" : "text-white/90"}>
-                {msg.content}
-              </span>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </ScrollArea>
 
