@@ -59,7 +59,7 @@ export function WelcomeModal() {
           <p className="text-center text-[15px] leading-relaxed text-white/70">
             A public live chat in real time.
             <br />
-            Anyone can watch, and anyone with an account can post.
+            Anyone can watch, but you need an account to post.
           </p>
 
           <div className="flex items-center justify-center gap-6 text-sm font-medium">
@@ -77,7 +77,7 @@ export function WelcomeModal() {
             <p className="text-[13px] leading-relaxed text-white/50">
               Sign in with{' '}
               <span className="font-semibold text-white/80">Google</span> or{' '}
-              <span className="font-semibold text-white/80">email</span>{' '}
+              <span className="font-semibold text-white/80">Email</span>{' '}
               to join the chat.
             </p>
           </div>
