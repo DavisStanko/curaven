@@ -83,22 +83,41 @@ export function UserMenu() {
 
     setIsSaving(true)
 
-    const { error } = await supabase
-      .from('profiles')
-      .upsert(
-        {
-          id: user!.id,
-          username: trimmed,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' },
-      )
+    const payload = {
+      username: trimmed,
+      updated_at: new Date().toISOString(),
+    }
 
-    if (error) {
-      if (error.code === '23505') {
+    const { data: updatedProfile, error: updateError } = await supabase
+      .from('profiles')
+      .update(payload)
+      .eq('id', user!.id)
+      .select('id')
+      .maybeSingle()
+
+    let saveError = updateError
+
+    if (!saveError && !updatedProfile) {
+      const { error: insertError } = await supabase
+        .from('profiles')
+        .insert({ id: user!.id, ...payload })
+      saveError = insertError
+    }
+
+    if (saveError) {
+      console.error('Error updating display name:', saveError)
+      if (saveError.code === '23505') {
         toast.error('That display name is already taken')
+      } else if (saveError.code === '23514') {
+        toast.error('Display name does not meet requirements')
+      } else if (saveError.code === '42501') {
+        toast.error('Permission denied updating display name (RLS policy)')
       } else {
-        toast.error('Failed to update display name')
+        toast.error(
+          saveError.message
+            ? `Failed to update display name: ${saveError.message}`
+            : 'Failed to update display name',
+        )
       }
     } else {
       const previousName = username
