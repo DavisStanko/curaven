@@ -1,6 +1,6 @@
 # cuRaven
 
-A public live chat. Anyone can watch the conversation, and anyone with an account can post.
+A public live chat in real time. Anyone can watch, but you need an account to post.
 
 <p align="center">
   <img src="demo.png" alt="cuRaven screenshot" />
