@@ -33,6 +33,10 @@ export function UserMenu() {
   const [editValue, setEditValue] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
+  const hasUsername = Boolean(username)
+  const displayName = username || 'Set Name'
+  const showInput = isEditing || !hasUsername
+
   const handleOpenChange = (open: boolean) => {
     setUserMenuOpen(open)
     if (open && !username) {
@@ -52,6 +56,9 @@ export function UserMenu() {
   const handleCancel = () => {
     setIsEditing(false)
     setEditValue('')
+    if (!hasUsername) {
+      setUserMenuOpen(false)
+    }
   }
 
   const handleSave = async () => {
@@ -64,6 +71,7 @@ export function UserMenu() {
 
     if (trimmed === username) {
       setIsEditing(false)
+      setEditValue('')
       return
     }
 
@@ -91,6 +99,7 @@ export function UserMenu() {
       setUsername(trimmed)
       toast.success(previousName ? 'Display name updated!' : 'Display name set!')
       setIsEditing(false)
+      setEditValue('')
 
       if (previousName) {
         await supabase.from('messages').insert({
@@ -112,6 +121,10 @@ export function UserMenu() {
       e.preventDefault()
       handleSave()
     } else if (e.key === 'Escape') {
+      if (hasUsername) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
       handleCancel()
     }
   }
@@ -126,9 +139,6 @@ export function UserMenu() {
   }
 
   if (!user) return null
-
-  const hasUsername = Boolean(username)
-  const displayName = username || 'Set Name'
 
   return (
     <Popover open={userMenuOpen} onOpenChange={handleOpenChange}>
@@ -156,14 +166,10 @@ export function UserMenu() {
         align="end"
         className="w-64 border-white/10 bg-zinc-900/95 p-0 backdrop-blur-xl"
       >
-        {/* Profile section */}
+        {/* Account section: display name and muted email caption */}
         <div className="border-b border-white/10 px-4 py-3">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-            Display Name
-          </p>
-
-          {isEditing ? (
-            <div className="mt-2 flex items-center gap-1.5">
+          {showInput ? (
+            <div className="flex items-center gap-1.5">
               <Input
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
@@ -175,66 +181,58 @@ export function UserMenu() {
                 maxLength={24}
               />
               <Button
+                type="button"
                 size="icon"
                 variant="ghost"
                 onClick={handleSave}
                 disabled={isSaving}
+                aria-label="Save display name"
                 className="h-7 w-7 shrink-0 text-emerald-400 hover:bg-emerald-400/10 hover:text-emerald-300"
               >
                 <Check className="h-3.5 w-3.5" />
               </Button>
               <Button
+                type="button"
                 size="icon"
                 variant="ghost"
                 onClick={handleCancel}
                 disabled={isSaving}
+                aria-label="Cancel editing display name"
                 className="h-7 w-7 shrink-0 text-white/40 hover:bg-white/10 hover:text-white/60"
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
           ) : (
-            <div className="mt-1 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={handleStartEditing}
+              className="group -mx-1.5 -my-1 flex w-[calc(100%+0.75rem)] items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-left transition-colors hover:bg-white/5"
+            >
               <span
-                className={
-                  hasUsername
-                    ? 'text-sm font-semibold'
-                    : 'text-sm font-semibold text-white/50'
-                }
-                style={
-                  hasUsername ? { color: stringToColor(displayName) } : undefined
-                }
+                className="truncate text-sm font-semibold"
+                style={{ color: stringToColor(displayName) }}
               >
-                {hasUsername ? displayName : 'Not set yet'}
+                {displayName}
               </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={handleStartEditing}
-                className="h-6 w-6 text-white/40 hover:bg-white/10 hover:text-white/70"
-              >
-                <Pencil className="h-3 w-3" />
-              </Button>
-            </div>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-white/40 transition-colors group-hover:text-white/70" />
+            </button>
+          )}
+
+          {user.email && (
+            <p className="mt-1 truncate text-xs text-white/40">
+              {user.email}
+            </p>
           )}
         </div>
 
-        {/* Email */}
-        <div className="border-b border-white/10 px-4 py-2.5">
-          <p className="truncate text-xs text-white/40">
-            {user.email}
-          </p>
-        </div>
+        {/* Blocked users (only shown when non-empty) */}
+        {blockedUsers.length > 0 && (
+          <div className="border-b border-white/10 px-4 py-3">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">
+              Blocked users
+            </p>
 
-        {/* Blocked users */}
-        <div className="border-b border-white/10 px-4 py-3">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-            Blocked users
-          </p>
-
-          {blockedUsers.length === 0 ? (
-            <p className="mt-1.5 text-xs text-white/40">No blocked users</p>
-          ) : (
             <ul className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
               {blockedUsers.map((blocked) => {
                 const label = blocked.username || 'Unknown'
@@ -262,12 +260,13 @@ export function UserMenu() {
                 )
               })}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Sign out */}
         <div className="px-2 py-1.5">
           <button
+            type="button"
             onClick={signOut}
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-400/10"
           >
